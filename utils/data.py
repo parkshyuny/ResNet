@@ -4,7 +4,7 @@ import os
 import torch
 import math
 
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
 
 
@@ -21,6 +21,11 @@ class MRIDataset(Dataset):
         """
         random.seed(SEED)
         self.IMAGE_SIZE = IMAGE_SIZE
+        self.cls_indices = {
+            "Normal": 0,
+            "Haemorrhagic": 1,
+            "Ischemic": 2,
+        }
 
         volumes = {}
         labels = {}
@@ -30,6 +35,8 @@ class MRIDataset(Dataset):
 
             # category from subdirectory name
             cls = dirpath.split("/")[-1]
+            if cls == "Strok_CLF":
+                continue
 
             # retrieve images
             for filename in sorted(
@@ -65,17 +72,18 @@ class MRIDataset(Dataset):
             for (image, label) in zip(volumes[cls], labels[cls])
         ]
         random.shuffle(self.data_pair)
-        
+
     def __len__(self):
         return len(self.data_pair)
 
     def __getitem__(self, index):
-        volume, label = self.data_pair[index]
+        image, label = self.data_pair[index]
 
         transform_list = [
-            transforms.Resize((self.IMAGE_SIZE, self.IMAGE_SIZE)),
             transforms.ToTensor(),
+            transforms.Resize((self.IMAGE_SIZE, self.IMAGE_SIZE)),
         ]
         transform = transforms.Compose(transform_list)
+        image = transform(image)
 
-        return transform(volume), label
+        return image, label
